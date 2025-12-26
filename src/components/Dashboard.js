@@ -17,31 +17,72 @@ function Dashboard() {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [players, setPlayers] = useState([]);
+  const [newPlayerName, setNewPlayerName] = useState('');
+  const [pointsAwarded, setPointsAwarded] = useState(false);
 
   // Initialize Spotify Player
   const {
     isReady,
     isPaused,
     currentTrack,
+    position,
+    duration,
     playerName,
     togglePlay,
     nextTrack,
     previousTrack,
+    seek,
     playNextAndPause,
     replayAndPause,
     searchPlaylists,
     playPlaylist,
   } = useSpotifyPlayer(accessToken, pauseDuration);
 
+  // Format time in mm:ss
+  const formatTime = (ms) => {
+    const seconds = Math.floor(ms / 1000);
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
   // Reset revealed/hint state and increment song number when track changes
   useEffect(() => {
     if (currentTrack) {
       setIsRevealed(false);
       setIsHintShown(false);
+      setPointsAwarded(false);
       setSongNumber(prev => prev + 1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrack?.id]);
+
+  // Add a new player
+  const addPlayer = () => {
+    if (newPlayerName.trim() && !players.find(p => p.name === newPlayerName.trim())) {
+      setPlayers([...players, { name: newPlayerName.trim(), score: 0 }]);
+      setNewPlayerName('');
+    }
+  };
+
+  // Remove a player
+  const removePlayer = (playerName) => {
+    setPlayers(players.filter(p => p.name !== playerName));
+  };
+
+  // Award point to a player
+  const awardPoint = (playerName) => {
+    setPlayers(players.map(p =>
+      p.name === playerName ? { ...p, score: p.score + 1 } : p
+    ));
+    setPointsAwarded(true);
+  };
+
+  // Reset all scores
+  const resetScores = () => {
+    setPlayers(players.map(p => ({ ...p, score: 0 })));
+  };
 
   // Handle search
   const handleSearch = async () => {
@@ -107,6 +148,51 @@ function Dashboard() {
                       <span className="search-result-artist">{playlist.owner} · {playlist.trackCount} canciones</span>
                     </div>
                   </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Players Section */}
+        {isReady && (
+          <div className="players-section">
+            <div className="players-header">
+              <h3>Jugadores</h3>
+              {players.length > 0 && (
+                <button className="reset-scores-btn" onClick={resetScores}>
+                  Reiniciar puntos
+                </button>
+              )}
+            </div>
+
+            {/* Add Player */}
+            <div className="add-player">
+              <input
+                type="text"
+                value={newPlayerName}
+                onChange={(e) => setNewPlayerName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && addPlayer()}
+                placeholder="Nombre del jugador..."
+                className="player-input"
+              />
+              <button onClick={addPlayer} className="add-player-btn">+</button>
+            </div>
+
+            {/* Scoreboard */}
+            {players.length > 0 && (
+              <div className="scoreboard">
+                {players.map((player) => (
+                  <div key={player.name} className="player-card">
+                    <button
+                      className="remove-player-btn"
+                      onClick={() => removePlayer(player.name)}
+                    >
+                      ×
+                    </button>
+                    <span className="player-name">{player.name}</span>
+                    <span className="player-score">{player.score}</span>
+                  </div>
                 ))}
               </div>
             )}
@@ -224,6 +310,20 @@ function Dashboard() {
               </div>
             </div>
 
+            {/* Seek Slider */}
+            <div className="seek-container">
+              <span className="seek-time">{formatTime(position)}</span>
+              <input
+                type="range"
+                min="0"
+                max={duration || 100}
+                value={position}
+                onChange={(e) => seek(Number(e.target.value))}
+                className="seek-slider"
+              />
+              <span className="seek-time">{formatTime(duration)}</span>
+            </div>
+
             <div className="control-buttons">
               <button onClick={previousTrack} className="control-btn">⏮</button>
               <button onClick={togglePlay} className="control-btn play-pause">
@@ -231,6 +331,36 @@ function Dashboard() {
               </button>
               <button onClick={nextTrack} className="control-btn">⏭</button>
             </div>
+
+            {/* Award Points */}
+            {players.length > 0 && !pointsAwarded && (
+              <div className="award-points">
+                <span className="award-label">¿Quién adivinó?</span>
+                <div className="award-buttons">
+                  {players.map((player) => (
+                    <button
+                      key={player.name}
+                      className="award-btn"
+                      onClick={() => awardPoint(player.name)}
+                    >
+                      {player.name}
+                    </button>
+                  ))}
+                  <button
+                    className="award-btn nobody"
+                    onClick={() => setPointsAwarded(true)}
+                  >
+                    Nadie
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {pointsAwarded && (
+              <div className="points-awarded-msg">
+                ✓ Punto registrado
+              </div>
+            )}
           </div>
         )}
 
